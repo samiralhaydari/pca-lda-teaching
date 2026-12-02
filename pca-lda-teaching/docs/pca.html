@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PCA Path – Teaching Lab</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <a class="logo" href="index.html">PCA & LDA Teaching Lab</a>
+      <a href="index.html">Overview</a>
+      <a href="preprocess.html">Preprocessing</a>
+      <a href="pca.html" class="active">PCA Path</a>
+      <a href="lda.html">LDA Path</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1><span class="badge pca">PCA</span> Principal Component Analysis</h1>
+    <p class="lead">
+      PCA finds new axes (principal components) that capture as much variance as
+      possible, in decreasing order. It does <em>not</em> use any class labels.
+    </p>
+
+    <div class="card accent">
+      <strong>Intuition in one picture</strong>
+      <p style="margin-bottom:0">
+        Imagine the cloud of points in 9-dimensional space. PCA rotates the coordinate
+        system so that the first axis points in the direction of greatest spread,
+        the second axis points in the next greatest spread that is orthogonal to the
+        first, and so on.
+      </p>
+    </div>
+
+    <h2>Step 1 – Prepare the matrix</h2>
+    <p>
+      We take the nine continuous features, impute missing values with the column mean,
+      optionally remove extreme outliers, and always standardise (z-score). The result
+      is a matrix \(X\) of size \(n \times 9\) with column means equal to zero.
+    </p>
+    <div class="controls">
+      <label><input type="checkbox" id="removeOutliers" checked /> Remove |z| &gt; 3 on processing speed</label>
+      <button class="btn" id="btnRunPca">Run PCA</button>
+    </div>
+
+    <h2>Step 2 – Scree plot (how many components?)</h2>
+    <p>
+      The eigenvalues tell us how much variance each new axis captures.
+      A common rule of thumb is to keep components until the cumulative variance
+      explained reaches 70–90&nbsp;%, or to look for an “elbow” in the scree plot.
+    </p>
+    <div id="screePlot" class="plot-box"></div>
+    <div id="varText" class="card" style="display:none"></div>
+
+    <h2>Step 3 – Loadings (what do the components mean?)</h2>
+    <p>
+      Each principal component is a weighted sum of the original variables.
+      The weights are called <strong>loadings</strong>. Large absolute loadings show
+      which original variables dominate that component.
+    </p>
+    <div id="loadingsPlot" class="plot-box"></div>
+
+    <h2>Step 4 – Projection (biplot-style scatter)</h2>
+    <p>
+      We project every person onto the first two principal components and colour the
+      points by geographic region. Even though PCA never saw the region labels, you
+      will often see natural clustering because the underlying intellect indicators
+      differ systematically across regions in the synthetic data.
+    </p>
+    <div id="scorePlot" class="plot-box" style="min-height:420px"></div>
+
+    <details>
+      <summary>For the curious – the linear algebra in three lines</summary>
+      <p>
+        1. Form the covariance (or correlation) matrix \(C = \frac{1}{n-1}X^\top X\).<br>
+        2. Solve the eigenproblem \(C v = \lambda v\).<br>
+        3. The eigenvectors \(v\) become the new axes; the eigenvalues \(\lambda\) are
+        the variances along those axes. Project the data by \(T = X V_k\) where
+        \(V_k\) contains the first \(k\) eigenvectors.
+      </p>
+    </details>
+
+    <div class="card">
+      <h3 style="margin-top:0">What to write in a thesis Methods section</h3>
+      <ul>
+        <li>“Variables were z-score standardised prior to PCA.”</li>
+        <li>“The number of components was chosen by inspecting the scree plot and retaining components that together explained ≥ 80 % of total variance.”</li>
+        <li>“Component loadings above |0.40| were interpreted as salient.”</li>
+        <li>Show the scree plot and a table (or heatmap) of loadings.</li>
+      </ul>
+    </div>
+
+    <p style="margin-top:2rem">
+      <a class="btn secondary" href="lda.html">Compare with the LDA path →</a>
+    </p>
+  </main>
+
+  <footer>PCA maximises variance · Labels are ignored</footer>
+
+  <script src="js/utils.js"></script>
+  <script>
+    let rawData = [];
+
+    async function init() {
+      rawData = await loadData();
+      document.getElementById("btnRunPca").click();
+    }
+
+    document.getElementById("btnRunPca").addEventListener("click", () => {
+      let rows = rawData.slice();
+      // optional outlier scrub on processing_speed
+      if (document.getElementById("removeOutliers").checked) {
+        const vals = rows.map(r => r.processing_speed).filter(v => v != null);
+        const m = mean(vals), s = std(vals) || 1;
+        rows = rows.filter(r => {
+          if (r.processing_speed == null) return true;
+          return Math.abs((r.processing_speed - m) / s) <= 3;
+        });
+      }
+
+      const { X, featureList } = prepareMatrix(rows, FEATURES, { impute: "mean", scale: true });
+      // Use a sample for the score plot speed
+      const sampleIdx = sampleRows(rows.map((r,i)=>i), 1800);
+      const Xsample = sampleIdx.map(i => X[i]);
+      const regions = sampleIdx.map(i => rows[i].region);
+
+      // Full PCA on (possibly large) matrix – 9 dims is cheap
+      const comps = pcaComponents(X, 9);
+      const eigenvalues = comps.map(c => c.eigenvalue);
+      const totalVar = eigenvalues.reduce((a,b)=>a+b, 0);
+      const explained = eigenvalues.map(e => e / totalVar);
+      const cumulative = [];
+      explained.reduce((acc, v, i) => { cumulative[i] = acc + v; return cumulative[i]; }, 0);
+
+      // Scree
+      Plotly.newPlot("screePlot", [
+        {
+          x: explained.map((_,i)=>i+1),
+          y: explained.map(v => v*100),
+          type: "bar",
+          name: "% variance",
+          marker: { color: "#5b9cf5" }
+        },
+        {
+          x: cumulative.map((_,i)=>i+1),
+          y: cumulative.map(v => v*100),
+          type: "scatter",
+          mode: "lines+markers",
+          name: "Cumulative %",
+          yaxis: "y2",
+          line: { color: "#f5a623" }
+        }
+      ], {
+        title: "Scree plot",
+        xaxis: { title: "Component" },
+        yaxis: { title: "% Variance explained", side: "left" },
+        yaxis2: { title: "Cumulative %", overlaying: "y", side: "right", range: [0,105] },
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#e7ecf3" },
+        legend: { orientation: "h", y: 1.12 },
+        margin: { t: 50 }
+      }, {responsive: true});
+
+      const k80 = cumulative.findIndex(v => v >= 0.80) + 1;
+      document.getElementById("varText").style.display = "block";
+      document.getElementById("varText").innerHTML =
+        `<strong>Interpretation:</strong> The first component alone captures
+         ${(explained[0]*100).toFixed(1)} % of the total variance.
+         The first ${k80 || "—"} components together exceed 80 %.
+         In many social-science applications 2–4 components are retained for interpretation.`;
+
+      // Loadings heatmap for first 4 components
+      const nShow = 4;
+      const z = comps.slice(0, nShow).map(c => c.eigenvector);
+      Plotly.newPlot("loadingsPlot", [{
+        z: z,
+        x: featureList.map(f => FEATURE_LABELS[f] || f),
+        y: comps.slice(0, nShow).map((_,i) => "PC" + (i+1)),
+        type: "heatmap",
+        colorscale: "RdBu",
+        zmid: 0,
+        colorbar: { title: "Loading" }
+      }], {
+        title: "Loadings of the first four principal components",
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#e7ecf3" },
+        margin: { t: 40, l: 60 }
+      }, {responsive: true});
+
+      // Score plot
+      const projected = project(Xsample, comps.slice(0, 2));
+      const byRegion = {};
+      projected.forEach((pt, i) => {
+        const r = regions[i] || "Other";
+        if (!byRegion[r]) byRegion[r] = { x: [], y: [] };
+        byRegion[r].x.push(pt[0]);
+        byRegion[r].y.push(pt[1]);
+      });
+      const traces = Object.keys(byRegion).map(r => ({
+        x: byRegion[r].x,
+        y: byRegion[r].y,
+        mode: "markers",
+        type: "scatter",
+        name: r,
+        marker: { size: 5, opacity: 0.65, color: regionColor(r) }
+      }));
+      Plotly.newPlot("scorePlot", traces, {
+        title: "Scores on PC1 vs PC2 (coloured by region – labels not used by PCA)",
+        xaxis: { title: "PC1" },
+        yaxis: { title: "PC2" },
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#e7ecf3" },
+        legend: { orientation: "h", y: -0.2 },
+        margin: { t: 40, b: 80 }
+      }, {responsive: true});
+    });
+
+    init().catch(e => alert(e.message));
+  </script>
+</body>
+</html>

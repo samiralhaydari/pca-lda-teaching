@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Preprocessing Lab – PCA & LDA Teaching</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <a class="logo" href="index.html">PCA & LDA Teaching Lab</a>
+      <a href="index.html">Overview</a>
+      <a href="preprocess.html" class="active">Preprocessing</a>
+      <a href="pca.html">PCA Path</a>
+      <a href="lda.html">LDA Path</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Preprocessing Lab</h1>
+    <p class="lead">
+      Before any PCA or LDA you must clean and prepare the matrix. This page lets you
+      see the effect of each common decision on the same synthetic data.
+    </p>
+
+    <div class="card accent">
+      <strong>Why this matters for a thesis</strong>
+      <p style="margin-bottom:0">
+        Reviewers (and supervisors) will ask what you did with missing values, whether
+        you standardised, and how you treated outliers. Showing the before/after
+        distributions is far more convincing than a one-line “data were cleaned”.
+      </p>
+    </div>
+
+    <h2>1. Missing values</h2>
+    <p>
+      A few columns have roughly 3&nbsp;% missing entries (working memory, log income,
+      vocabulary). Common strategies:
+    </p>
+    <ul>
+      <li><strong>Listwise deletion</strong> – drop any row that has a missing value (loses data).</li>
+      <li><strong>Mean / median imputation</strong> – fill with the column average or median (simple, keeps sample size).</li>
+      <li><strong>Model-based</strong> – more advanced (not shown here).</li>
+    </ul>
+
+    <div class="controls">
+      <label>Imputation method
+        <select id="imputeSelect">
+          <option value="mean">Mean</option>
+          <option value="median">Median</option>
+          <option value="drop">Drop rows with any missing</option>
+        </select>
+      </label>
+      <button class="btn secondary" id="btnMissing">Update missingness plot</button>
+    </div>
+    <div id="missingPlot" class="plot-box"></div>
+
+    <h2>2. Scaling / Standardisation</h2>
+    <p>
+      PCA (and most distance-based methods) is sensitive to the units of measurement.
+      IQ is roughly 40–160, years of education 0–22, log-income around 6–12.
+      Without scaling, the variable with the largest numeric range dominates the
+      principal components.
+    </p>
+    <p>
+      The usual fix is <strong>z-score standardisation</strong>: subtract the mean and
+      divide by the standard deviation so every variable has mean 0 and SD 1.
+    </p>
+
+    <div class="controls">
+      <label><input type="checkbox" id="scaleCheck" checked /> Apply z-score scaling</label>
+      <button class="btn secondary" id="btnScale">Redraw distributions</button>
+    </div>
+    <div id="scalePlot" class="plot-box"></div>
+
+    <details>
+      <summary>For the curious – the formula</summary>
+      <p>
+        For a variable \(x\):
+        \[
+          z_i = \frac{x_i - \bar{x}}{s}
+        \]
+        where \(\bar{x}\) is the sample mean and \(s\) is the sample standard deviation.
+        After this transformation every feature lives on the same “number of SDs from
+        the mean” scale.
+      </p>
+    </details>
+
+    <h2>3. Outliers</h2>
+    <p>
+      A small number of extreme processing-speed values were deliberately injected.
+      Extreme outliers can pull the mean and the covariance matrix, thereby distorting
+      both PCA and LDA.
+    </p>
+    <div class="controls">
+      <label>Outlier rule
+        <select id="outlierSelect">
+          <option value="none">Keep all points</option>
+          <option value="iqr">Remove points outside 1.5 × IQR</option>
+          <option value="z3">Remove |z| &gt; 3 after scaling</option>
+        </select>
+      </label>
+      <button class="btn secondary" id="btnOutlier">Apply &amp; show</button>
+    </div>
+    <div id="outlierPlot" class="plot-box"></div>
+
+    <h2>4. Ready-to-use matrix</h2>
+    <p>
+      Once you have chosen imputation, scaling and outlier handling, the data matrix
+      is ready for the two analysis forks.
+    </p>
+    <div class="grid-2">
+      <a class="btn" href="pca.html">Continue to PCA path →</a>
+      <a class="btn secondary" href="lda.html">Continue to LDA path →</a>
+    </div>
+
+    <div class="card" style="margin-top:2rem">
+      <h3 style="margin-top:0">Practical checklist for your thesis</h3>
+      <ul>
+        <li>Report the percentage of missing values per variable.</li>
+        <li>State the imputation method (or that you used complete-case analysis).</li>
+        <li>Confirm that variables were standardised (or explain why not).</li>
+        <li>Describe any outlier rule and how many observations were affected.</li>
+        <li>Show at least one before/after figure (histograms or boxplots).</li>
+      </ul>
+    </div>
+  </main>
+
+  <footer>
+    Preprocessing is not optional · Always document the decisions
+  </footer>
+
+  <script src="js/utils.js"></script>
+  <script>
+    let rawData = [];
+
+    async function init() {
+      try {
+        rawData = await loadData();
+        document.getElementById("btnMissing").click();
+        document.getElementById("btnScale").click();
+        document.getElementById("btnOutlier").click();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    document.getElementById("btnMissing").addEventListener("click", () => {
+      const method = document.getElementById("imputeSelect").value;
+      const cols = ["working_memory", "log_income", "vocabulary"];
+      const traces = [];
+      cols.forEach((col, i) => {
+        let vals = rawData.map(r => r[col]).filter(v => v != null && !isNaN(v));
+        if (method === "drop") {
+          // already filtered
+        } else {
+          const fill = method === "median" ? median(rawData.map(r => r[col])) : mean(rawData.map(r => r[col]));
+          // show original observed only for the histogram
+        }
+        traces.push({
+          x: vals,
+          type: "histogram",
+          name: FEATURE_LABELS[col] || col,
+          opacity: 0.7,
+          nbinsx: 30
+        });
+      });
+      Plotly.newPlot("missingPlot", traces, {
+        barmode: "overlay",
+        title: "Observed distributions of variables that contain missing values",
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#e7ecf3" },
+        margin: { t: 40 }
+      }, {responsive: true});
+    });
+
+    document.getElementById("btnScale").addEventListener("click", () => {
+      const doScale = document.getElementById("scaleCheck").checked;
+      const sample = sampleRows(rawData, 2000);
+      const feats = ["iq", "years_education", "log_income", "working_memory"];
+      const traces = [];
+      feats.forEach(f => {
+        let vals = sample.map(r => r[f]).filter(v => v != null && !isNaN(v));
+        if (doScale) {
+          const m = mean(vals);
+          const s = std(vals) || 1;
+          vals = vals.map(v => (v - m) / s);
+        }
+        traces.push({
+          y: vals,
+          type: "box",
+          name: FEATURE_LABELS[f] || f,
+          boxpoints: false
+        });
+      });
+      Plotly.newPlot("scalePlot", traces, {
+        title: doScale ? "After z-score scaling (mean≈0, SD≈1)" : "Original scales (notice different ranges)",
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#e7ecf3" },
+        margin: { t: 40 },
+        yaxis: { title: doScale ? "Standardised value" : "Raw value" }
+      }, {responsive: true});
+    });
+
+    document.getElementById("btnOutlier").addEventListener("click", () => {
+      const rule = document.getElementById("outlierSelect").value;
+      let vals = rawData.map(r => r.processing_speed).filter(v => v != null && !isNaN(v));
+      let kept = vals.slice();
+      let removed = 0;
+      if (rule === "iqr") {
+        const sorted = vals.slice().sort((a,b)=>a-b);
+        const q1 = sorted[Math.floor(sorted.length*0.25)];
+        const q3 = sorted[Math.floor(sorted.length*0.75)];
+        const iqr = q3 - q1;
+        kept = vals.filter(v => v >= q1 - 1.5*iqr && v <= q3 + 1.5*iqr);
+        removed = vals.length - kept.length;
+      } else if (rule === "z3") {
+        const m = mean(vals);
+        const s = std(vals) || 1;
+        kept = vals.filter(v => Math.abs((v-m)/s) <= 3);
+        removed = vals.length - kept.length;
+      }
+      Plotly.newPlot("outlierPlot", [{
+        x: kept,
+        type: "histogram",
+        nbinsx: 40,
+        marker: { color: "#5b9cf5" },
+        name: "Kept"
+      }], {
+        title: `Processing speed – ${removed} points removed under current rule`,
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#e7ecf3" },
+        margin: { t: 40 }
+      }, {responsive: true});
+    });
+
+    init();
+  </script>
+</body>
+</html>

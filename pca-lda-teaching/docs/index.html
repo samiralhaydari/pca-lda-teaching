@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Teaching PCA & LDA – Intellect Indicators</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <a class="logo" href="index.html">PCA & LDA Teaching Lab</a>
+      <a href="index.html" class="active">Overview</a>
+      <a href="preprocess.html">Preprocessing</a>
+      <a href="pca.html">PCA Path</a>
+      <a href="lda.html">LDA Path</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Understanding PCA and LDA<br><span style="font-weight:400;font-size:1.1rem;color:var(--muted)">A visual, full-stack introduction for non-ML backgrounds</span></h1>
+
+    <p class="lead">
+      This site walks you through everything needed to run Principal Component Analysis (PCA)
+      and Linear Discriminant Analysis (LDA) on a realistic multi-variable dataset —
+      starting from the raw numbers and ending with clear visual interpretations.
+    </p>
+
+    <div class="grid-2">
+      <div class="card accent">
+        <h3 style="margin-top:0">Who this is for</h3>
+        <p>
+          Designed for a clinical-degree student who needs PCA/LDA for a thesis but has
+          little or no prior exposure to machine-learning pipelines, preprocessing jargon,
+          or tools beyond basic descriptive statistics.
+        </p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">What you will be able to do</h3>
+        <p>
+          Explain why we scale variables, handle missing values and outliers, choose the
+          number of components, interpret loadings, and understand the fundamental
+          difference between unsupervised (PCA) and supervised (LDA) projections.
+        </p>
+      </div>
+    </div>
+
+    <h2>The dataset in one sentence</h2>
+    <p>
+      We created <strong>10&nbsp;000 synthetic people</strong>. Each person belongs to a
+      nationality, receives an IQ score drawn around that country’s approximate national
+      average (based on public summaries of Richard Lynn &amp; David Becker’s national-IQ
+      compilations), and then receives eight further scores that are realistically
+      correlated with IQ and with one another.
+    </p>
+
+    <div class="card">
+      <h3 style="margin-top:0">The nine continuous variables</h3>
+      <ol>
+        <li><strong>IQ</strong> – the primary cognitive score</li>
+        <li><strong>Years of education</strong></li>
+        <li><strong>Log income</strong> (log of annual income proxy)</li>
+        <li><strong>Working memory</strong> score</li>
+        <li><strong>Processing speed</strong> (higher = faster)</li>
+        <li><strong>Vocabulary</strong> score</li>
+        <li><strong>Spatial reasoning</strong> score</li>
+        <li><strong>Academic achievement</strong> score</li>
+        <li><strong>Openness / intellectual curiosity</strong> score</li>
+      </ol>
+      <p style="margin-bottom:0">
+        A few percent of values are missing and a handful of extreme outliers are present
+        on purpose — so we can practise proper preprocessing.
+      </p>
+    </div>
+
+    <h2>Why dimensionality reduction at all?</h2>
+    <p>
+      Nine variables already feel like a lot to stare at. In real clinical or survey data
+      you often have dozens. Many of those variables measure overlapping aspects of the
+      same underlying traits. PCA and LDA both try to create a smaller set of new axes
+      that capture most of the interesting structure, but they do so with different goals:
+    </p>
+
+    <div class="grid-2">
+      <div class="card">
+        <span class="badge pca">PCA</span>
+        <h3 style="margin-top:0.5rem">Unsupervised exploration</h3>
+        <p>
+          “What are the main directions of variation in the data, ignoring any labels?”
+          Useful for visualisation, noise reduction, and discovering latent structure.
+        </p>
+        <a class="btn" href="pca.html">Go to PCA path →</a>
+      </div>
+      <div class="card">
+        <span class="badge lda">LDA</span>
+        <h3 style="margin-top:0.5rem">Supervised separation</h3>
+        <p>
+          “What projection best separates known groups (e.g. geographic regions)?”
+          Useful when you already have class labels and want to see how well the features
+          discriminate them.
+        </p>
+        <a class="btn" href="lda.html">Go to LDA path →</a>
+      </div>
+    </div>
+
+    <h2>Recommended learning path</h2>
+    <ol class="step-list">
+      <li>
+        <strong>Start with Preprocessing</strong> — never skip this. Most real analyses
+        fail or mislead because of scaling, missing data, or outliers.
+        <br><a href="preprocess.html">Open the Preprocessing Lab</a>
+      </li>
+      <li>
+        <strong>Walk the PCA fork</strong> — understand variance, eigenvalues, loadings
+        and biplots with the same cleaned data.
+      </li>
+      <li>
+        <strong>Walk the LDA fork</strong> — contrast the supervised objective and see
+        how the projected groups look different from PCA.
+      </li>
+      <li>
+        <strong>Compare the two</strong> side-by-side and discuss when you would choose
+        each method for a thesis analysis.
+      </li>
+    </ol>
+
+    <div class="card warning">
+      <h3 style="margin-top:0">Important pedagogical note</h3>
+      <p style="margin-bottom:0">
+        The national mean IQ values used to generate the synthetic data are approximate
+        figures drawn from publicly discussed compilations associated with Richard Lynn
+        and David Becker. They exist here solely to create realistic between-country
+        structure for teaching purposes. They are <em>not</em> offered as definitive
+        measurements of any real population, and the synthetic individuals are fictional.
+      </p>
+    </div>
+
+    <h2>For the lecturer</h2>
+    <p>
+      The full CSV lives in <code>data/synthetic_intellect_10k.csv</code>.
+      The generator script is <code>scripts/generate_data.py</code> (numpy + pandas only).
+      You can re-run it, change the correlation structure, or add more variables.
+      All interactive pages load the CSV client-side; for local development serve the
+      <code>docs/</code> folder with any static server.
+    </p>
+  </main>
+
+  <footer>
+    Teaching package for PCA &amp; LDA · Synthetic data for pedagogy · MIT Licence
+  </footer>
+</body>
+</html>
